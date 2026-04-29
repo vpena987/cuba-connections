@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cuba Connections</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --text: #1a1a1a;
+    --card-bg: #ede8df;
+    --card-hover: #e0d9ce;
+    --selected: #1a1a1a;
+    --selected-text: #f5f0e8;
+    --yellow: #f5c842;
+    --green: #6aaa64;
+    --blue: #4a90d9;
+    --purple: #9b59b6;
+    --border: #c8bfaf;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overscroll-behavior: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 12px 60px;
+  }
+
+  /* Teacher QR Panel */
+  .teacher-row {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
+  .teacher-btn {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: #999;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    min-height: unset;
+  }
+  .teacher-btn:hover { color: var(--text); border-color: var(--text); }
+
+  #qr-banner {
+    width: 100%;
+    max-width: 560px;
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+    text-align: center;
+    display: none;
+  }
+  #qr-banner h2 { font-family: 'Playfair Display', serif; font-size: 18px; margin-bottom: 4px; }
+  #qr-banner p { font-size: 12px; color: #777; margin-bottom: 14px; line-height: 1.5; }
+  #qr-output { display: flex; justify-content: center; margin-bottom: 12px; min-height: 10px; }
+  #qr-url-input {
+    width: 100%;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    margin-bottom: 10px;
+    outline: none;
+  }
+  #qr-url-input:focus { border-color: var(--text); }
+  #qr-hint { font-size: 11px; color: #999; font-style: italic; line-height: 1.5; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 20px; }
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 6px;
+  }
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(26px, 7vw, 40px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .subtitle { font-size: 12px; color: #777; margin-top: 6px; font-family: 'DM Mono', monospace; }
+
+  .instructions {
+    font-size: 13px;
+    color: #555;
+    text-align: center;
+    margin-bottom: 18px;
+    max-width: 440px;
+    line-height: 1.5;
+  }
+
+  /* Mistakes */
+  .mistakes-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: #666;
+    font-family: 'DM Mono', monospace;
+  }
+  .dot { width: 13px; height: 13px; border-radius: 50%; background: var(--text); transition: background 0.3s; }
+  .dot.used { background: var(--border); }
+
+  /* Solved rows */
+  .solved-area { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .solved-row {
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .solved-row .cat-label { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 13px; }
+  .solved-row .cat-words { font-family: 'DM Mono', monospace; font-size: 11px; opacity: 0.85; letter-spacing: 0.04em; }
+  .solved-row .cat-context { font-size: 10px; opacity: 0.7; margin-top: 3px; font-style: italic; line-height: 1.4; }
+  .color-yellow { background: var(--yellow); color: #3a2a00; }
+  .color-green  { background: var(--green);  color: #fff; }
+  .color-blue   { background: var(--blue);   color: #fff; }
+  .color-purple { background: var(--purple); color: #fff; }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 560px;
+    margin-bottom: 16px;
+  }
+
+  .tile {
+    aspect-ratio: 1 / 0.85;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 2px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(9px, 2.8vw, 13px);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    padding: 6px 4px;
+    transition: background 0.12s, border-color 0.12s, transform 0.1s;
+    user-select: none;
+    line-height: 1.3;
+    min-height: 56px;
+    -webkit-touch-callout: none;
+  }
+
+  .tile:active:not(.solved) { transform: scale(0.95); }
+
+  @media (hover: hover) {
+    .tile:hover:not(.selected):not(.solved) {
+      background: var(--card-hover);
+      border-color: var(--border);
+    }
+  }
+
+  .tile.selected {
+    background: var(--selected);
+    color: var(--selected-text);
+    border-color: var(--selected);
+    transform: scale(1.05);
+  }
+  .tile.solved { opacity: 0; pointer-events: none; cursor: default; }
+  .tile.shake { animation: shake 0.5s ease; }
+  .tile.bounce { animation: bounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  button {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 999px;
+    padding: 12px 24px;
+    cursor: pointer;
+    transition: background 0.12s, transform 0.1s;
+    border: 2px solid var(--text);
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-secondary { background: transparent; color: var(--text); }
+  .btn-secondary:hover { background: var(--card-bg); }
+  .btn-primary { background: var(--text); color: var(--bg); flex: 1; max-width: 180px; }
+  .btn-primary:hover { background: #333; }
+  .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.04em;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 200;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* End screen */
+  .end-screen { display: none; flex-direction: column; align-items: center; gap: 14px; text-align: center; max-width: 480px; }
+  .end-screen.visible { display: flex; }
+  .end-title { font-family: 'Playfair Display', serif; font-size: 30px; font-weight: 900; }
+  .end-sub { font-size: 14px; color: #555; line-height: 1.5; }
+
+  /* Animations */
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes bounce {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.18); }
+    70%  { transform: scale(0.94); }
+    100% { transform: scale(1); }
+  }
+
+  @supports (padding-bottom: env(safe-area-inset-bottom)) {
+    body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+
+<div class="teacher-row">
+  <button class="teacher-btn" onclick="toggleQR()">📋 Teacher: Get QR Code</button>
+</div>
+
+<div id="qr-banner">
+  <h2>Share with Students</h2>
+  <p>Host this file on Google Sites, Canvas, Schoology, or any webpage — then paste that URL below to generate a printable QR code.</p>
+  <input id="qr-url-input" type="url" placeholder="https://your-link-here.com" oninput="generateQR(this.value)" />
+  <div id="qr-output"></div>
+  <div id="qr-hint">Students can scan this code with their phone camera to open the game instantly — no login needed.</div>
+</div>
+
+<header>
+  <div class="eyebrow">Class Activity</div>
+  <h1>Cuba Connections</h1>
+  <div class="subtitle">Special Period · 1990s</div>
+</header>
+
+<p class="instructions">Find four groups of four words that share a connection. Tap four tiles, then press Submit.</p>
+
+<div class="mistakes-row">
+  <span>Mistakes remaining:</span>
+  <div class="dot" id="d0"></div>
+  <div class="dot" id="d1"></div>
+  <div class="dot" id="d2"></div>
+  <div class="dot" id="d3"></div>
+</div>
+
+<div class="solved-area" id="solvedArea"></div>
+<div class="grid" id="grid"></div>
+
+<div class="btn-row">
+  <button class="btn-secondary" onclick="shuffleTiles()">Shuffle</button>
+  <button class="btn-secondary" onclick="deselectAll()">Deselect All</button>
+  <button class="btn-primary" id="submitBtn" onclick="submitGuess()" disabled>Submit</button>
+</div>
+
+<div class="end-screen" id="endScreen">
+  <div class="end-title" id="endTitle"></div>
+  <div class="end-sub" id="endSub"></div>
+  <button class="btn-primary" style="max-width:200px" onclick="resetGame()">Play Again</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CATEGORIES = [
+  {
+    label: "The National Mantra",
+    emoji: "🟨",
+    sublabel: "Everyday Survival Slang",
+    words: ["Inventar", "Resolver", "Luchar", "No es fácil"],
+    color: "color-yellow",
+    context: "The 'operative verbs' Cubans used to describe daily problem-solving during the crisis (Cuba Platform)."
+  },
+  {
+    label: "Creative Transit",
+    emoji: "🟩",
+    sublabel: "Non-Petroleum Transportation",
+    words: ["Camello", "Oxen", "Bicycles", "Rickshaw"],
+    color: "color-green",
+    context: "Alternatives when fuel imports dropped 90%, including 18-wheeler 'Camel' buses and Chinese-imported bikes (Ada Ferrer)."
+  },
+  {
+    label: 'Economic Band-aids',
+    emoji: "🟦",
+    sublabel: "1993 Reforms",
+    words: ["TRD", "CUC", "UBPC", "Dollarization"],
+    color: "color-blue",
+    context: "Temporary measures to capture hard currency and stabilize food production (Cynthia Benzing)."
+  },
+  {
+    label: "U.S. Legislation",
+    emoji: "🟪",
+    sublabel: "The Tightening Embargo",
+    words: ["Torricelli", "Helms-Burton", "Libertad", "CD-Act"],
+    color: "color-purple",
+    context: "Acts intensifying the blockade in 1992 and 1996. Libertad = Helms-Burton alternate name; CD-Act = Cuban Democracy Act."
+  }
+];
+
+let tiles = [], selected = [], solved = [], mistakes = 0;
+const MAX_MISTAKES = 4;
+let qrVisible = false;
+
+function toggleQR() {
+  qrVisible = !qrVisible;
+  document.getElementById('qr-banner').style.display = qrVisible ? 'block' : 'none';
+}
+
+function generateQR(url) {
+  const out = document.getElementById('qr-output');
+  out.innerHTML = '';
+  if (!url || !url.startsWith('http')) return;
+  new QRCode(out, {
+    text: url,
+    width: 200,
+    height: 200,
+    colorDark: '#1a1a1a',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
+
+function buildWordList() {
+  return shuffle(CATEGORIES.flatMap(c => c.words.map(w => ({ word: w, category: c }))));
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  tiles.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'tile' +
+      (solved.includes(item.word) ? ' solved' : '') +
+      (selected.includes(item.word) ? ' selected' : '');
+    div.textContent = item.word;
+    div.dataset.word = item.word;
+
+    let tapped = false;
+    div.addEventListener('touchend', e => {
+      e.preventDefault();
+      if (!tapped) { tapped = true; toggleSelect(item.word); setTimeout(() => tapped = false, 300); }
+    });
+    div.addEventListener('click', () => { if (!tapped) toggleSelect(item.word); });
+    grid.appendChild(div);
+  });
+}
+
+function toggleSelect(word) {
+  if (solved.includes(word)) return;
+  if (selected.includes(word)) {
+    selected = selected.filter(w => w !== word);
+  } else {
+    if (selected.length >= 4) return;
+    selected.push(word);
+  }
+  document.getElementById('submitBtn').disabled = selected.length !== 4;
+  renderGrid();
+}
+
+function deselectAll() {
+  selected = [];
+  document.getElementById('submitBtn').disabled = true;
+  renderGrid();
+}
+
+function shuffleTiles() {
+  const unsolved = shuffle(tiles.filter(t => !solved.includes(t.word)));
+  tiles = [...tiles.filter(t => solved.includes(t.word)), ...unsolved];
+  renderGrid();
+}
+
+function submitGuess() {
+  if (selected.length !== 4) return;
+
+  for (const cat of CATEGORIES) {
+    if (cat.words.every(w => selected.includes(w))) {
+      solved.push(...cat.words);
+      const solvedCat = cat;
+      selected = [];
+      animateBounce(solvedCat.words, () => {
+        renderSolved(solvedCat);
+        tiles = tiles.filter(t => !solved.includes(t.word));
+        renderGrid();
+        document.getElementById('submitBtn').disabled = true;
+        if (solved.length === 16) endGame(true);
+      });
+      return;
+    }
+  }
+
+  let maxMatch = 0;
+  for (const cat of CATEGORIES) {
+    const match = cat.words.filter(w => selected.includes(w)).length;
+    if (match > maxMatch) maxMatch = match;
+  }
+
+  mistakes++;
+  updateMistakes();
+  animateShake(selected);
+  showToast(maxMatch === 3 ? 'One away...' : 'Not quite -- try again');
+
+  selected = [];
+  document.getElementById('submitBtn').disabled = true;
+  setTimeout(renderGrid, 550);
+  if (mistakes >= MAX_MISTAKES) setTimeout(() => endGame(false), 650);
+}
+
+function animateBounce(words, cb) {
+  const els = [...document.querySelectorAll('.tile')].filter(el => words.includes(el.dataset.word));
+  els.forEach((el, i) => setTimeout(() => el.classList.add('bounce'), i * 80));
+  setTimeout(cb, words.length * 80 + 420);
+}
+
+function animateShake(words) {
+  const els = [...document.querySelectorAll('.tile')].filter(el => words.includes(el.dataset.word));
+  els.forEach(el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); });
+}
+
+function renderSolved(cat) {
+  const row = document.createElement('div');
+  row.className = 'solved-row ' + cat.color;
+  row.innerHTML =
+    '<div class="cat-label">' + cat.emoji + ' ' + cat.label + ' &mdash; ' + cat.sublabel + '</div>' +
+    '<div class="cat-words">' + cat.words.join(' · ') + '</div>' +
+    '<div class="cat-context">' + cat.context + '</div>';
+  document.getElementById('solvedArea').appendChild(row);
+}
+
+function updateMistakes() {
+  for (let i = 0; i < MAX_MISTAKES; i++) {
+    document.getElementById('d' + i).classList.toggle('used', i >= MAX_MISTAKES - mistakes);
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function endGame(won) {
+  document.getElementById('grid').style.display = 'none';
+  document.querySelector('.btn-row').style.display = 'none';
+  document.querySelector('.mistakes-row').style.display = 'none';
+  CATEGORIES.filter(c => !c.words.every(w => solved.includes(w))).forEach(renderSolved);
+  document.getElementById('endScreen').classList.add('visible');
+  document.getElementById('endTitle').textContent = won ? 'Excelente! 🎉' : 'Better luck next time';
+  document.getElementById('endSub').textContent = won
+    ? 'Solved with ' + mistakes + ' mistake' + (mistakes !== 1 ? 's' : '') + '! You know your Cuban history.'
+    : 'You used all ' + MAX_MISTAKES + ' mistakes. Review the categories above and try again.';
+}
+
+function resetGame() {
+  solved = []; selected = []; mistakes = 0;
+  tiles = buildWordList();
+  document.getElementById('solvedArea').innerHTML = '';
+  document.getElementById('grid').style.display = 'grid';
+  document.querySelector('.btn-row').style.display = 'flex';
+  document.querySelector('.mistakes-row').style.display = 'flex';
+  document.getElementById('endScreen').classList.remove('visible');
+  document.getElementById('submitBtn').disabled = true;
+  updateMistakes();
+  renderGrid();
+}
+
+tiles = buildWordList();
+renderGrid();
+updateMistakes();
+</script>
+</body>
+</html>
